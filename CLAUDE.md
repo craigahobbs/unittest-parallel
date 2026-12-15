@@ -10,7 +10,7 @@ The implementation is one module: `src/unittest_parallel/main.py`. Tests are `sr
 
 ## python-build
 
-This is a [python-build](https://github.com/craigahobbs/python-build#readme) package. Read the python-build skill before running tests, lint, coverage, or changing the Makefile: [`../python-build/SKILL.md`](../python-build/SKILL.md) if that file exists, otherwise [https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md).
+This is a [python-build](https://github.com/craigahobbs/python-build#readme) package. Read the python-build skill before running tests, lint, or coverage, changing the Makefile, adding or upgrading a dependency, optimizing or simplifying code, or preparing a release: [`../python-build/SKILL.md`](../python-build/SKILL.md) if that file exists, otherwise [https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md).
 
 Local Makefile overrides:
 
@@ -20,6 +20,10 @@ Local Makefile overrides:
 `# pragma: no cover` is only for lines that can't run under the gate: version-dependent branches (argparse `color` on 3.14+, the `sys.version_info` golden-output arms — see Conventions), skipped-test bodies, and the `__main__.py` guard.
 
 The Makefile leaves `UNITTEST_PARALLEL` unset, so `make test` / `make cover` use plain `unittest` / `coverage run` — the runner omits its own `main.py` from `--coverage` measurement, so this repo cannot self-measure with it.
+
+## Responsible Maintenance
+
+This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/): 100% unit test coverage, minimal total dependencies, pedantic static analysis, and no unused code. The python-build skill says how each is carried out here. After a meaningful code change, run its profile-guided optimization loop and then its simplification loop.
 
 ## Architecture
 

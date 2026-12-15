@@ -4,6 +4,7 @@
 [![PyPI](https://img.shields.io/pypi/v/unittest-parallel)](https://pypi.org/project/unittest-parallel/)
 [![GitHub](https://img.shields.io/github/license/craigahobbs/unittest-parallel)](https://github.com/craigahobbs/unittest-parallel/blob/main/LICENSE)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/unittest-parallel)](https://pypi.org/project/unittest-parallel/)
+[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
 
 unittest-parallel is a parallel unit test runner for Python with coverage support.
 
@@ -177,8 +178,3 @@ coverage options:
 ## Development
 
 This package is developed using [python-build](https://github.com/craigahobbs/python-build#readme).
-It was started using [python-template](https://github.com/craigahobbs/python-template#readme) as follows:
-
-~~~
-template-specialize python-template/template/ unittest-parallel/ -k package unittest-parallel -k name 'Craig A. Hobbs' -k email 'craigahobbs@gmail.com' -k github 'craigahobbs' -k noapi 1
-~~~
