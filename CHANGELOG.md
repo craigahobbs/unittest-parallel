@@ -2,6 +2,8 @@
 
 ## 1.9.0 (2026-12-23)
 
+- [4da50a1](https://github.com/craigahobbs/unittest-parallel/commit/4da50a1) - report modules that raise SkipTest at import as skipped instead of crashing
+
 - [c80a9db](https://github.com/craigahobbs/unittest-parallel/commit/c80a9db) - --level=fixture keeps modules with custom suites together and runs cleanups registered by tests
 
 - [5c8a45b](https://github.com/craigahobbs/unittest-parallel/commit/5c8a45b) - add --level=fixture to run tests in parallel while keeping shared fixtures together \(#29\)
