@@ -155,6 +155,32 @@ class ExpectedFailureTestCase(unittest.TestCase):
         self.assertIsNotNone(self)
 
 
+class ClassFixtureTestCase(SuccessTestCase):
+    @classmethod
+    def setUpClass(cls):
+        print('setUpClass', file=sys.stderr)
+
+    @classmethod
+    def tearDownClass(cls):
+        print('tearDownClass', file=sys.stderr)
+
+
+class InheritedClassFixtureTestCase(ClassFixtureTestCase):
+    pass
+
+
+class CleanupTestCase(SuccessTestCase):
+    def setUp(self):
+        self.addClassCleanup(print, 'class cleanup', file=sys.stderr)
+        unittest.addModuleCleanup(print, 'module cleanup', file=sys.stderr)
+
+
+class CustomTestSuite(unittest.TestSuite):
+    def run(self, result, debug=False):
+        print('custom suite', file=sys.stderr)
+        return super().run(result, debug)
+
+
 class TestMain(unittest.TestCase):
 
     def assert_output(self, actual, expected):
@@ -326,13 +352,37 @@ OK
 usage: unittest-parallel [-h] [-v] [-q] [-f] [-b] [-k TESTNAMEPATTERNS]
                          [-s START] [-p PATTERN] [-t TOP] [--runner RUNNER]
                          [--result RESULT] [-j COUNT]
-                         [--level {module,class,test,fixture}]
+                         [--level {module,class,fixture,test}]
                          [--disable-process-pooling] [--thread] [--coverage]
                          [--coverage-branch] [--coverage-rcfile RCFILE]
                          [--coverage-include PAT] [--coverage-omit PAT]
                          [--coverage-source SRC] [--coverage-html DIR]
                          [--coverage-xml FILE] [--coverage-fail-under MIN]
 unittest-parallel: error: --buffer cannot be used with --thread (unittest buffering is process-global)
+''')
+        )
+
+    def test_thread_level_fixture_error(self):
+        with patch('sys.stdout', StringIO()) as stdout, \
+             patch('sys.stderr', StringIO()) as stderr:
+            with self.assertRaises(SystemExit) as cm_exc:
+                main(['--thread', '--level', 'fixture'])
+
+        self.assertEqual(cm_exc.exception.code, 2)
+        self.assertEqual(stdout.getvalue(), '')
+        self.assert_output(
+            re.sub(r'\n +', ' ', stderr.getvalue()),
+            re.sub(r'\n +', ' ', '''\
+usage: unittest-parallel [-h] [-v] [-q] [-f] [-b] [-k TESTNAMEPATTERNS]
+                         [-s START] [-p PATTERN] [-t TOP] [--runner RUNNER]
+                         [--result RESULT] [-j COUNT]
+                         [--level {module,class,fixture,test}]
+                         [--disable-process-pooling] [--thread] [--coverage]
+                         [--coverage-branch] [--coverage-rcfile RCFILE]
+                         [--coverage-include PAT] [--coverage-omit PAT]
+                         [--coverage-source SRC] [--coverage-html DIR]
+                         [--coverage-xml FILE] [--coverage-fail-under MIN]
+unittest-parallel: error: --level=fixture cannot be used with --thread (module cleanups are process-global)
 ''')
         )
 
@@ -397,90 +447,180 @@ Ran 5 tests in <SEC>s
 OK
 ''')
 
-    def test_level_fixture(self):
-        events = []
-
-        class Shared(SuccessTestCase):
-            @classmethod
-            def setUpClass(cls):
-                events.append('setup')
-
-            @classmethod
-            def tearDownClass(cls):
-                events.append('teardown')
-
-        class Inherited(Shared):
-            def mock_1(self):
-                events.append('first')
-
-            def mock_2(self):
-                events.append('second')
-
-        suite = unittest.TestSuite([
-            unittest.TestSuite([Inherited('mock_1'), Inherited('mock_2')]),
-            unittest.TestSuite([SuccessTestCase('mock_1'), SuccessTestCase('mock_2')])
+    def test_success_level_fixture(self):
+        discover_suite = unittest.TestSuite(tests=[
+            unittest.TestSuite(tests=[
+                unittest.TestSuite(tests=[ClassFixtureTestCase('mock_1'), ClassFixtureTestCase('mock_2')]),
+                unittest.TestSuite(tests=[InheritedClassFixtureTestCase('mock_1'), InheritedClassFixtureTestCase('mock_2')])
+            ]),
+            unittest.TestSuite(tests=[
+                unittest.TestSuite(tests=[SuccessTestCase('mock_1'), SuccessTestCase('mock_2')])
+            ])
         ])
-        with patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+        with patch('multiprocessing.cpu_count', Mock(return_value=1)), \
+             patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+             patch('sys.stdout', StringIO()) as stdout, \
              patch('sys.stderr', StringIO()) as stderr, \
-             patch('unittest.TestLoader.discover', return_value=suite):
-            main(['--level', 'fixture', '-j', '4'])
+             patch('unittest.TestLoader.discover', Mock(return_value=discover_suite)):
+            main(['-v', '--level', 'fixture'])
 
-        self.assertIn('Running 3 test suites (4 total tests) across 3 workers', stderr.getvalue())
-        self.assertEqual(events, ['setup', 'first', 'second', 'teardown'])
+        self.assertEqual(stdout.getvalue(), '')
+        self.assert_output(stderr.getvalue(), '''\
+Running 4 test suites (6 total tests) across 1 workers
 
-    def test_level_fixture_module(self):
-        suite = unittest.TestSuite([SuccessTestCase('mock_1'), SuccessTestCase2('mock_1')])
-        with patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+setUpClass
+mock_1 (tests.test_main.ClassFixtureTestCase.mock_1) ...
+mock_1 (tests.test_main.ClassFixtureTestCase.mock_1) ... ok
+mock_2 (tests.test_main.ClassFixtureTestCase.mock_2) ...
+mock_2 (tests.test_main.ClassFixtureTestCase.mock_2) ... ok
+tearDownClass
+setUpClass
+mock_1 (tests.test_main.InheritedClassFixtureTestCase.mock_1) ...
+mock_1 (tests.test_main.InheritedClassFixtureTestCase.mock_1) ... ok
+mock_2 (tests.test_main.InheritedClassFixtureTestCase.mock_2) ...
+mock_2 (tests.test_main.InheritedClassFixtureTestCase.mock_2) ... ok
+tearDownClass
+mock_1 (tests.test_main.SuccessTestCase.mock_1) ...
+mock_1 (tests.test_main.SuccessTestCase.mock_1) ... ok
+mock_2 (tests.test_main.SuccessTestCase.mock_2) ...
+mock_2 (tests.test_main.SuccessTestCase.mock_2) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in <SEC>s
+
+OK
+''')
+
+    def test_success_level_fixture_module(self):
+        discover_suite = unittest.TestSuite(tests=[
+            unittest.TestSuite(tests=[
+                unittest.TestSuite(tests=[SuccessTestCase('mock_1')]),
+                unittest.TestSuite(tests=[SuccessTestCase2('mock_1')])
+            ])
+        ])
+        with patch('multiprocessing.cpu_count', Mock(return_value=1)), \
+             patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+             patch('sys.stdout', StringIO()) as stdout, \
              patch('sys.stderr', StringIO()) as stderr, \
-             patch('unittest.TestLoader.discover', return_value=suite), \
-             patch.object(sys.modules[__name__], 'setUpModule', create=True) as setup, \
-             patch.object(sys.modules[__name__], 'tearDownModule', create=True) as teardown:
-            main(['--level', 'fixture', '-j', '2'])
+             patch('unittest.TestLoader.discover', Mock(return_value=discover_suite)), \
+             patch.object(sys.modules[__name__], 'setUpModule', create=True) as setup_mock, \
+             patch.object(sys.modules[__name__], 'tearDownModule', create=True) as teardown_mock:
+            main(['-v', '--level', 'fixture'])
 
-        self.assertIn('Running 1 test suites (2 total tests) across 1 workers', stderr.getvalue())
-        setup.assert_called_once_with()
-        teardown.assert_called_once_with()
+        setup_mock.assert_called_once_with()
+        teardown_mock.assert_called_once_with()
+        self.assertEqual(stdout.getvalue(), '')
+        self.assert_output(stderr.getvalue(), '''\
+Running 1 test suites (2 total tests) across 1 workers
 
-    def test_level_fixture_thread(self):
-        with patch('unittest.TestLoader.discover', return_value=unittest.TestSuite()), \
-             patch('sys.stderr', StringIO()) as stderr, self.assertRaises(SystemExit) as exc:
-            main(['--thread', '--level', 'fixture'])
-        self.assertEqual(exc.exception.code, 2)
-        self.assertIn('--level=fixture cannot be used with --thread', stderr.getvalue())
+mock_1 (tests.test_main.SuccessTestCase.mock_1) ...
+mock_1 (tests.test_main.SuccessTestCase.mock_1) ... ok
+mock_1 (tests.test_main.SuccessTestCase2.mock_1) ...
+mock_1 (tests.test_main.SuccessTestCase2.mock_1) ... ok
 
-    def test_level_fixture_cleanup(self):
-        events = []
+----------------------------------------------------------------------
+Ran 2 tests in <SEC>s
 
-        class Registered(SuccessTestCase):
-            def mock_1(self):
-                events.append('test')
+OK
+''')
 
-        Registered.addClassCleanup(events.append, 'cleanup')
-        suite = unittest.TestSuite([Registered('mock_1'), Registered('mock_1')])
-        with patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
-             patch('sys.stderr', StringIO()), \
-             patch('unittest.TestLoader.discover', return_value=suite):
-            main(['--level', 'fixture'])
-
-        self.assertEqual(events, ['test', 'test', 'cleanup'])
-
-    def test_level_fixture_custom_suite(self):
-        events = []
-
-        class CustomSuite(unittest.TestSuite):
-            def run(self, result, debug=False):
-                events.append('run')
-                return super().run(result, debug)
-
-        custom = CustomSuite([SuccessTestCase('mock_1'), SuccessTestCase('mock_2')])
-        suite = unittest.TestSuite([unittest.TestSuite([custom])])
-        with patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+    def test_success_level_fixture_class_cleanup(self):
+        discover_suite = unittest.TestSuite(tests=[
+            unittest.TestSuite(tests=[
+                unittest.TestSuite(tests=[SuccessTestCase2('mock_1'), SuccessTestCase2('mock_2')])
+            ])
+        ])
+        with patch('multiprocessing.cpu_count', Mock(return_value=1)), \
+             patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+             patch('sys.stdout', StringIO()) as stdout, \
              patch('sys.stderr', StringIO()) as stderr, \
-             patch('unittest.TestLoader.discover', return_value=suite):
-            main(['--level', 'fixture'])
+             patch('unittest.TestLoader.discover', Mock(return_value=discover_suite)):
+            SuccessTestCase2.addClassCleanup(print, 'class cleanup', file=sys.stderr)
+            main(['-v', '--level', 'fixture'])
 
-        self.assertEqual(events, ['run'])
-        self.assertIn('Ran 2 tests', stderr.getvalue())
+        self.assertEqual(stdout.getvalue(), '')
+        self.assert_output(stderr.getvalue(), '''\
+Running 1 test suites (2 total tests) across 1 workers
+
+mock_1 (tests.test_main.SuccessTestCase2.mock_1) ...
+mock_1 (tests.test_main.SuccessTestCase2.mock_1) ... ok
+mock_2 (tests.test_main.SuccessTestCase2.mock_2) ...
+mock_2 (tests.test_main.SuccessTestCase2.mock_2) ... ok
+class cleanup
+
+----------------------------------------------------------------------
+Ran 2 tests in <SEC>s
+
+OK
+''')
+
+    def test_success_level_fixture_test_cleanup(self):
+        discover_suite = unittest.TestSuite(tests=[
+            unittest.TestSuite(tests=[
+                unittest.TestSuite(tests=[CleanupTestCase('mock_1'), CleanupTestCase('mock_1')])
+            ])
+        ])
+        with patch('multiprocessing.cpu_count', Mock(return_value=1)), \
+             patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+             patch('sys.stdout', StringIO()) as stdout, \
+             patch('sys.stderr', StringIO()) as stderr, \
+             patch('unittest.TestLoader.discover', Mock(return_value=discover_suite)):
+            main(['-v', '--level', 'fixture'])
+
+        self.assertEqual(stdout.getvalue(), '')
+        self.assert_output(stderr.getvalue(), '''\
+Running 2 test suites (2 total tests) across 1 workers
+
+mock_1 (tests.test_main.CleanupTestCase.mock_1) ...
+mock_1 (tests.test_main.CleanupTestCase.mock_1) ... ok
+class cleanup
+module cleanup
+mock_1 (tests.test_main.CleanupTestCase.mock_1) ...
+mock_1 (tests.test_main.CleanupTestCase.mock_1) ... ok
+class cleanup
+module cleanup
+
+----------------------------------------------------------------------
+Ran 2 tests in <SEC>s
+
+OK
+''')
+
+    def test_success_level_fixture_custom_suite(self):
+        discover_suite = unittest.TestSuite(tests=[
+            unittest.TestSuite(tests=[
+                CustomTestSuite(tests=[SuccessTestCase('mock_1'), SuccessTestCase('mock_2')]),
+                unittest.TestSuite(tests=[SuccessTestCase2('mock_1')])
+            ])
+        ])
+        with patch('multiprocessing.cpu_count', Mock(return_value=1)), \
+             patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+             patch('sys.stdout', StringIO()) as stdout, \
+             patch('sys.stderr', StringIO()) as stderr, \
+             patch('unittest.TestLoader.discover', Mock(return_value=discover_suite)), \
+             patch.object(sys.modules[__name__], 'setUpModule', create=True) as setup_mock, \
+             patch.object(sys.modules[__name__], 'tearDownModule', create=True) as teardown_mock:
+            main(['-v', '--level', 'fixture'])
+
+        setup_mock.assert_called_once_with()
+        teardown_mock.assert_called_once_with()
+        self.assertEqual(stdout.getvalue(), '')
+        self.assert_output(stderr.getvalue(), '''\
+Running 1 test suites (3 total tests) across 1 workers
+
+custom suite
+mock_1 (tests.test_main.SuccessTestCase.mock_1) ...
+mock_1 (tests.test_main.SuccessTestCase.mock_1) ... ok
+mock_2 (tests.test_main.SuccessTestCase.mock_2) ...
+mock_2 (tests.test_main.SuccessTestCase.mock_2) ... ok
+mock_1 (tests.test_main.SuccessTestCase2.mock_1) ...
+mock_1 (tests.test_main.SuccessTestCase2.mock_1) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in <SEC>s
+
+OK
+''')
 
     def test_success_level_test(self):
         discover_suite = unittest.TestSuite(tests=[
@@ -1749,7 +1889,7 @@ OK
 usage: unittest-parallel [-h] [-v] [-q] [-f] [-b] [-k TESTNAMEPATTERNS]
                          [-s START] [-p PATTERN] [-t TOP] [--runner RUNNER]
                          [--result RESULT] [-j COUNT]
-                         [--level {module,class,test,fixture}]
+                         [--level {module,class,fixture,test}]
                          [--disable-process-pooling] [--thread] [--coverage]
                          [--coverage-branch] [--coverage-rcfile RCFILE]
                          [--coverage-include PAT] [--coverage-omit PAT]
@@ -1863,7 +2003,7 @@ FAILED (failures=1)
 usage: unittest-parallel [-h] [-v] [-q] [-f] [-b] [-k TESTNAMEPATTERNS]
                          [-s START] [-p PATTERN] [-t TOP] [--runner RUNNER]
                          [--result RESULT] [-j COUNT]
-                         [--level {module,class,test,fixture}]
+                         [--level {module,class,fixture,test}]
                          [--disable-process-pooling] [--thread] [--coverage]
                          [--coverage-branch] [--coverage-rcfile RCFILE]
                          [--coverage-include PAT] [--coverage-omit PAT]

@@ -31,11 +31,11 @@ Flow in `main()`:
 
 1. Parse args (`argparse`; `color=False` on Python 3.14+). `--coverage-branch` implies `--coverage`; `-j 0` (or negative) means `cpu_count()`; `--runner` / `--result` classes are imported.
 2. Discover tests with `unittest.TestLoader.discover` **under `_coverage`**, so import-time code is measured.
-3. Flatten the discovered suite into parallelizable sub-suites by `--level`: `_iter_module_suites` (default), `_iter_class_suites`, or `_iter_test_cases`.
+3. Flatten the discovered suite into parallelizable sub-suites by `--level`: `_iter_module_suites` (default), `_iter_class_suites`, `_iter_fixture_suites`, or `_iter_test_cases`. `_iter_fixture_suites` groups tests by module fixture, then class fixture, and wraps even a lone test in a `TestSuite`, since `unittest` only runs class and module cleanups from `TestSuite.run`; a module containing a custom suite (from `load_tests`) is not split.
 4. Cap worker count at the number of sub-suites (and at least 1).
 5. Run sub-suites:
    - Default: `multiprocessing.get_context(method='spawn').Pool`. Failfast is a spawn `Event()` installed in each worker by `Pool(initializer=_init_worker, initargs=(event,))` (not a `Manager`, and not pickled on every `map` task). `pool.map` always uses `chunksize=1`. `--disable-process-pooling` sets `maxtasksperchild=1`.
-   - `--thread`: `ThreadPoolExecutor` + `threading.Event()`. Coverage is managed once in the parent (`coverage.py`'s collector is one-per-process). `-b` / `--buffer` with `--thread` is a `parser.error` (exit 2); unittest buffering is process-global.
+   - `--thread`: `ThreadPoolExecutor` + `threading.Event()`. Coverage is managed once in the parent (`coverage.py`'s collector is one-per-process). `-b` / `--buffer` with `--thread` is a `parser.error` (exit 2); unittest buffering is process-global. `--level=fixture` with `--thread` is also a `parser.error`: `unittest` shares one module cleanup stack across threads. `module` and `class` have the same hazard, but it is only documented in the README for them, since `module` is the default level.
 6. Aggregate result tuples. Print error/failure/unexpected-success text (skipped with `--result`), then the `Ran N tests` / `OK|FAILED` summary (skipped with `--runner` / `--result`). With coverage, always combine and report (even on test failure), then optional HTML/XML; `--coverage-fail-under` exits 2. Otherwise exit `min(255, errors + failures + unexpected successes)`.
 
 Worker entry points: `_run_tests_process` (process pool; wraps `_coverage` then `_run_tests_thread`) and `_run_tests_thread` (actual `unittest` run).

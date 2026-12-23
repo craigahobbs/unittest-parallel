@@ -57,8 +57,8 @@ The parallelism options are:
   fixtures together. A module defining `setUpModule` or `tearDownModule` runs as one suite.
   Otherwise, each class defining or inheriting a custom `setUpClass` or `tearDownClass`
   runs as one suite. Classes with registered class cleanups or a custom `doClassCleanups`
-  also stay together. Custom suites returned by `load_tests` run intact. This mode requires
-  processes because unittest shares its module cleanup stack across threads.
+  also stay together. A module whose `load_tests` returns a custom suite runs as one suite.
+  `--level=fixture` cannot be used with `--thread`.
 
 - `--level=test` - Run individual tests in parallel. This will likely fail if you have any
   [class or module fixtures](https://docs.python.org/3/library/unittest.html#class-and-module-fixtures).
@@ -76,7 +76,9 @@ improves performance on free-threaded Python, where threads can run CPU-bound te
 cores without process-startup overhead.
 
 Do not use `--thread` with `unittest.mock`, since mocks patch global state shared by all threads.
-`-b` / `--buffer` cannot be used with `--thread`.
+Do not use `--thread` with module cleanups (`unittest.addModuleCleanup`,
+`unittest.enterModuleContext`), since unittest shares one cleanup stack across all threads.
+`-b` / `--buffer` and `--level=fixture` cannot be used with `--thread`.
 
 
 ### Custom Runner and Result
@@ -130,7 +132,7 @@ ran 20 times faster on their development machine and 6 times faster on their tes
 usage: unittest-parallel [-h] [-v] [-q] [-f] [-b] [-k TESTNAMEPATTERNS]
                          [-s START] [-p PATTERN] [-t TOP] [--runner RUNNER]
                          [--result RESULT] [-j COUNT]
-                         [--level {module,class,test,fixture}]
+                         [--level {module,class,fixture,test}]
                          [--disable-process-pooling] [--thread] [--coverage]
                          [--coverage-branch] [--coverage-rcfile RCFILE]
                          [--coverage-include PAT] [--coverage-omit PAT]
@@ -156,7 +158,7 @@ options:
 
 parallelization options:
   -j, --jobs COUNT      The number of test workers (default is 0, all cores)
-  --level {module,class,test,fixture}
+  --level {module,class,fixture,test}
                         Set the test parallelism level (default is 'module')
   --disable-process-pooling
                         Do not reuse processes used to run test suites

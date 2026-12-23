@@ -55,7 +55,7 @@ def main(argv=None):
     group_parallel = parser.add_argument_group('parallelization options')
     group_parallel.add_argument('-j', '--jobs', metavar='COUNT', type=int, default=0,
                                 help='The number of test workers (default is 0, all cores)')
-    group_parallel.add_argument('--level', choices=['module', 'class', 'test', 'fixture'], default='module',
+    group_parallel.add_argument('--level', choices=['module', 'class', 'fixture', 'test'], default='module',
                                 help="Set the test parallelism level (default is 'module')")
     group_parallel.add_argument('--disable-process-pooling', action='store_true', default=False,
                                 help='Do not reuse processes used to run test suites')
@@ -125,7 +125,7 @@ def main(argv=None):
         if args.level == 'test':
             test_suites = list(_iter_test_cases(discover_suite))
         elif args.level == 'fixture':
-            test_suites = _fixture_suites(discover_suite)
+            test_suites = list(_iter_fixture_suites(discover_suite))
         elif args.level == 'class':
             test_suites = list(_iter_class_suites(discover_suite))
         else: # args.level == 'module'
@@ -314,42 +314,44 @@ def _iter_test_cases(test_suite):
             yield from _iter_test_cases(suite)
 
 
-# A custom suite returned by load_tests can implement its own setup and teardown.
-# Only split plain unittest suites, leaving custom suites intact.
-def _fixture_items(suite):
-    # pylint: disable-next=unidiomatic-typecheck  # Subclasses can override run.
-    if type(suite) is unittest.TestSuite:
-        for item in suite:
-            yield from _fixture_items(item)
-    else:
-        yield suite
-
-
-def _fixture_suites(test_suite):
-    suites = []
+# Iterate fixture-level test suites - test cases grouped by shared module or class fixtures
+def _iter_fixture_suites(test_suite):
     groups = {}
-    for test in _fixture_items(test_suite):
-        if not isinstance(test, unittest.TestCase):
-            suites.append(test)
-            continue
-
-        cls = type(test)
-        module = sys.modules.get(cls.__module__)
-        if hasattr(module, 'setUpModule') or hasattr(module, 'tearDownModule'):
-            key = cls.__module__
-        elif getattr(cls, '_class_cleanups', None) or any(
-                name in vars(base) for base in cls.__mro__ if base is not unittest.TestCase
-                for name in ('setUpClass', 'tearDownClass', 'doClassCleanups')):
-            key = cls
+    for module_suite in _iter_module_suites(test_suite):
+        if _has_custom_suite(module_suite):
+            yield module_suite
         else:
-            suites.append(test)
-            continue
+            # Class and module cleanups only run within a test suite, so even a lone test case needs one
+            for test_case in _iter_test_cases(module_suite):
+                groups.setdefault(_get_fixture_key(test_case), unittest.TestSuite()).addTest(test_case)
+    yield from groups.values()
 
-        if key not in groups:
-            groups[key] = unittest.TestSuite()
-            suites.append(groups[key])
-        groups[key].addTest(test)
-    return suites
+
+# Does the test suite contain a custom suite (from load_tests)? Custom suites can override run, so they can't be split.
+def _has_custom_suite(test_suite):
+    if isinstance(test_suite, unittest.TestCase):
+        return False
+    # pylint: disable-next=unidiomatic-typecheck
+    return type(test_suite) is not unittest.TestSuite or any(_has_custom_suite(suite) for suite in test_suite)
+
+
+# Get the key of the fixture a test case shares - its module, its class, or (if neither has fixtures) itself
+def _get_fixture_key(test_case):
+    test_class = type(test_case)
+
+    # Module fixtures?
+    test_module = sys.modules.get(test_class.__module__)
+    if hasattr(test_module, 'setUpModule') or hasattr(test_module, 'tearDownModule'):
+        return test_class.__module__
+
+    # Class fixtures?
+    class_bases = [base for base in test_class.__mro__ if base is not unittest.TestCase]
+    class_fixtures = ('setUpClass', 'tearDownClass', 'doClassCleanups')
+    if getattr(test_class, '_class_cleanups', None) or any(name in vars(base) for base in class_bases for name in class_fixtures):
+        return test_class
+
+    # Test cases with the same class and method name are equal, so use the identity
+    return id(test_case)
 
 
 _WORKER_FAILFAST_EVENT = []
