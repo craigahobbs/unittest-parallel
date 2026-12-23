@@ -53,6 +53,13 @@ The parallelism options are:
   fixtures (`setUpModule`) run once per class and may run concurrently, so use `--level=module`
   if you have module fixtures.
 
+- `--level=fixture` - Run individual tests in parallel while keeping tests with shared
+  fixtures together. A module defining `setUpModule` or `tearDownModule` runs as one suite.
+  Otherwise, each class defining or inheriting a custom `setUpClass` or `tearDownClass`
+  runs as one suite. Classes with registered class cleanups or a custom `doClassCleanups`
+  also stay together. Custom suites returned by `load_tests` run intact. This mode requires
+  processes because unittest shares its module cleanup stack across threads.
+
 - `--level=test` - Run individual tests in parallel. This will likely fail if you have any
   [class or module fixtures](https://docs.python.org/3/library/unittest.html#class-and-module-fixtures).
 
@@ -123,7 +130,7 @@ ran 20 times faster on their development machine and 6 times faster on their tes
 usage: unittest-parallel [-h] [-v] [-q] [-f] [-b] [-k TESTNAMEPATTERNS]
                          [-s START] [-p PATTERN] [-t TOP] [--runner RUNNER]
                          [--result RESULT] [-j COUNT]
-                         [--level {module,class,test}]
+                         [--level {module,class,test,fixture}]
                          [--disable-process-pooling] [--thread] [--coverage]
                          [--coverage-branch] [--coverage-rcfile RCFILE]
                          [--coverage-include PAT] [--coverage-omit PAT]
@@ -149,7 +156,7 @@ options:
 
 parallelization options:
   -j, --jobs COUNT      The number of test workers (default is 0, all cores)
-  --level {module,class,test}
+  --level {module,class,test,fixture}
                         Set the test parallelism level (default is 'module')
   --disable-process-pooling
                         Do not reuse processes used to run test suites

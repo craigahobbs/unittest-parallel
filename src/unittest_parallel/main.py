@@ -55,7 +55,7 @@ def main(argv=None):
     group_parallel = parser.add_argument_group('parallelization options')
     group_parallel.add_argument('-j', '--jobs', metavar='COUNT', type=int, default=0,
                                 help='The number of test workers (default is 0, all cores)')
-    group_parallel.add_argument('--level', choices=['module', 'class', 'test'], default='module',
+    group_parallel.add_argument('--level', choices=['module', 'class', 'test', 'fixture'], default='module',
                                 help="Set the test parallelism level (default is 'module')")
     group_parallel.add_argument('--disable-process-pooling', action='store_true', default=False,
                                 help='Do not reuse processes used to run test suites')
@@ -85,6 +85,8 @@ def main(argv=None):
         args.coverage = True
     if args.thread and args.buffer:
         parser.error('--buffer cannot be used with --thread (unittest buffering is process-global)')
+    if args.thread and args.level == 'fixture':
+        parser.error('--level=fixture cannot be used with --thread (module cleanups are process-global)')
 
     # Determine the number of test processes
     process_count = max(0, args.jobs)
@@ -122,6 +124,8 @@ def main(argv=None):
         # Get the parallelizable test suites
         if args.level == 'test':
             test_suites = list(_iter_test_cases(discover_suite))
+        elif args.level == 'fixture':
+            test_suites = _fixture_suites(discover_suite)
         elif args.level == 'class':
             test_suites = list(_iter_class_suites(discover_suite))
         else: # args.level == 'module'
@@ -308,6 +312,44 @@ def _iter_test_cases(test_suite):
     else:
         for suite in test_suite:
             yield from _iter_test_cases(suite)
+
+
+# A custom suite returned by load_tests can implement its own setup and teardown.
+# Only split plain unittest suites, leaving custom suites intact.
+def _fixture_items(suite):
+    # pylint: disable-next=unidiomatic-typecheck  # Subclasses can override run.
+    if type(suite) is unittest.TestSuite:
+        for item in suite:
+            yield from _fixture_items(item)
+    else:
+        yield suite
+
+
+def _fixture_suites(test_suite):
+    suites = []
+    groups = {}
+    for test in _fixture_items(test_suite):
+        if not isinstance(test, unittest.TestCase):
+            suites.append(test)
+            continue
+
+        cls = type(test)
+        module = sys.modules.get(cls.__module__)
+        if hasattr(module, 'setUpModule') or hasattr(module, 'tearDownModule'):
+            key = cls.__module__
+        elif getattr(cls, '_class_cleanups', None) or any(
+                name in vars(base) for base in cls.__mro__ if base is not unittest.TestCase
+                for name in ('setUpClass', 'tearDownClass', 'doClassCleanups')):
+            key = cls
+        else:
+            suites.append(test)
+            continue
+
+        if key not in groups:
+            groups[key] = unittest.TestSuite()
+            suites.append(groups[key])
+        groups[key].addTest(test)
+    return suites
 
 
 _WORKER_FAILFAST_EVENT = []
