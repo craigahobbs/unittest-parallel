@@ -2,8 +2,11 @@
 # https://github.com/craigahobbs/unittest-parallel/blob/main/LICENSE
 
 from io import StringIO
+import os
+import pickle
 import re
 import sys
+import tempfile
 import threading
 import unittest
 from unittest.mock import ANY, Mock, call, patch
@@ -29,7 +32,9 @@ class MockMultiprocessingPool:
 
     def map(self, func, iterable, **kwargs):
         self.map_kwargs = kwargs
-        return [func(arg) for arg in iterable]
+
+        # Pickle the arguments, as a real pool does
+        return [func(pickle.loads(pickle.dumps(arg))) for arg in iterable]
 
 
 class MockMultiprocessingContext:
@@ -1231,6 +1236,31 @@ Exception
 Ran 3 tests in <SEC>s
 
 FAILED (errors=1)
+''')
+
+    def test_skipped_module(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with open(os.path.join(temp_dir, 'test_skip.py'), 'w', encoding='utf-8') as test_file:
+                test_file.write("import unittest\n\nraise unittest.SkipTest('skip reason')\n")
+
+            with patch('multiprocessing.cpu_count', Mock(return_value=1)), \
+                 patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+                 patch('sys.path', list(sys.path)), \
+                 patch('sys.stdout', StringIO()) as stdout, \
+                 patch('sys.stderr', StringIO()) as stderr:
+                main(['-v', '-s', temp_dir])
+
+        self.assertEqual(stdout.getvalue(), '')
+        self.assert_output(stderr.getvalue(), '''\
+Running 1 test suites (1 total tests) across 1 workers
+
+test_skip (unittest.loader.ModuleSkipped.test_skip) ...
+test_skip (unittest.loader.ModuleSkipped.test_skip) ... skipped 'skip reason'
+
+----------------------------------------------------------------------
+Ran 1 test in <SEC>s
+
+OK (skipped=1)
 ''')
 
     def test_skipped(self):

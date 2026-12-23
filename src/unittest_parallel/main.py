@@ -8,6 +8,7 @@ unittest-parallel command-line script main module
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+import copyreg
 from functools import partial
 import importlib
 from io import StringIO
@@ -151,6 +152,12 @@ def main(argv=None):
                 test_fn = partial(_run_tests_thread, args, threading.Event())
                 results = list(executor.map(test_fn, test_suites))
         else:
+            # Discovery creates a new class for each module that raises SkipTest, so tell pickle how to re-create it
+            for test_case in _iter_test_cases(discover_suite):
+                test_class = type(test_case)
+                if test_class.__module__ == 'unittest.loader' and test_class.__name__ == 'ModuleSkipped':
+                    copyreg.pickle(test_class, _reduce_module_skipped)
+
             multiprocessing_context = multiprocessing.get_context(method='spawn')
             maxtasksperchild = 1 if args.disable_process_pooling else None
             failfast_event = multiprocessing_context.Event()
@@ -352,6 +359,14 @@ def _get_fixture_key(test_case):
 
     # Test cases with the same class and method name are equal, so use the identity
     return id(test_case)
+
+
+# Pickle a skipped module's test case as a call to the unittest function that created it
+def _reduce_module_skipped(test_case):
+    # pylint: disable=protected-access
+    method_name = test_case._testMethodName
+    skip_reason = getattr(test_case, method_name).__unittest_skip_why__
+    return unittest.loader._make_skipped_test, (method_name, skip_reason, unittest.TestSuite)
 
 
 _WORKER_FAILFAST_EVENT = []
