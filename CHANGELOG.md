@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 (2026-12-23)
+
+- [c80a9db](https://github.com/craigahobbs/unittest-parallel/commit/c80a9db) - --level=fixture keeps modules with custom suites together and runs cleanups registered by tests
+
+- [5c8a45b](https://github.com/craigahobbs/unittest-parallel/commit/5c8a45b) - add --level=fixture to run tests in parallel while keeping shared fixtures together \(#29\)
+
 ## 1.8.6 (2026-08-22)
 
 - [3d15e02](https://github.com/craigahobbs/unittest-parallel/commit/3d15e02) - error on --buffer with --thread
