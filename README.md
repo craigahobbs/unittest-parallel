@@ -37,8 +37,9 @@ unittest-parallel -t . -s tests --coverage-branch
 ~~~
 
 Add `--coverage-html DIR` or `--coverage-xml FILE` to write a report, and
-`--coverage-fail-under MIN` to fail the run if coverage is below `MIN`. Coverage from all
-workers is combined, including import-time code executed during discovery.
+`--coverage-fail-under MIN` to fail the run if coverage is below `MIN`. Specifying a minimum
+enables line coverage unless `--coverage-branch` is set. Coverage from all workers is
+combined, including import-time code executed during discovery.
 
 
 ### Parallelism Level

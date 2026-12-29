@@ -1648,6 +1648,19 @@ OK
 Total coverage is 99.00%
 ''')
 
+    def test_coverage_fail_under_implies_coverage(self):
+        discover_suite = unittest.TestSuite([unittest.TestSuite([SuccessTestCase('mock_1')])])
+        with patch('coverage.Coverage') as coverage_mock, \
+             patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+             patch('sys.stderr', StringIO()) as stderr, \
+             patch('unittest.TestLoader.discover', Mock(return_value=discover_suite)):
+            coverage_mock.return_value.report.return_value = 87.5
+            with self.assertRaises(SystemExit) as cm_exc:
+                main(['--coverage-fail-under', '100'])
+
+        self.assertEqual(cm_exc.exception.code, 2)
+        self.assertIn('Total coverage is 87.50%', stderr.getvalue())
+
     def test_coverage_on_failure(self):
         discover_suite = unittest.TestSuite(tests=[
             unittest.TestSuite(tests=[

@@ -82,7 +82,7 @@ def main(argv=None):
     group_coverage.add_argument('--coverage-fail-under', metavar='MIN', type=float,
                                 help='Fail if coverage percentage under min')
     args = parser.parse_args(args=argv)
-    if args.coverage_branch:
+    if args.coverage_branch or args.coverage_fail_under is not None:
         args.coverage = True
     if args.thread and args.buffer:
         parser.error('--buffer cannot be used with --thread (unittest buffering is process-global)')
