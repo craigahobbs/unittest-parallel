@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1 (2026-12-29)
+
+- [a4d67f0](https://github.com/craigahobbs/unittest-parallel/commit/a4d67f0) - error on coverage options without --coverage or --coverage-branch \(#30\)
+
 ## 1.9.0 (2026-12-23)
 
 - [4da50a1](https://github.com/craigahobbs/unittest-parallel/commit/4da50a1) - report modules that raise SkipTest at import as skipped instead of crashing
