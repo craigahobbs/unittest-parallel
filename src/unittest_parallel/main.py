@@ -88,6 +88,9 @@ def main(argv=None):
         parser.error('--buffer cannot be used with --thread (unittest buffering is process-global)')
     if args.thread and args.level == 'fixture':
         parser.error('--level=fixture cannot be used with --thread (module cleanups are process-global)')
+    coverage_options = ('rcfile', 'include', 'omit', 'source', 'html', 'xml', 'fail_under')
+    if not args.coverage and any(getattr(args, f'coverage_{option}') is not None for option in coverage_options):
+        parser.error('coverage options require --coverage or --coverage-branch')
 
     # Determine the number of test processes
     process_count = max(0, args.jobs)

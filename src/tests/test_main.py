@@ -1869,6 +1869,41 @@ OK
 Total coverage is 100.00%
 ''')
 
+    def test_coverage_options_error(self):
+        for option, value in (
+                ('--coverage-rcfile', 'rcfile'),
+                ('--coverage-include', 'include*.py'),
+                ('--coverage-omit', 'omit*.py'),
+                ('--coverage-source', 'source*.py'),
+                ('--coverage-html', 'html_dir'),
+                ('--coverage-xml', 'cov.xml'),
+                ('--coverage-fail-under', '100'),
+                ('--coverage-fail-under', '0')
+        ):
+            with self.subTest(option=option, value=value):
+                with patch('sys.stdout', StringIO()) as stdout, \
+                     patch('sys.stderr', StringIO()) as stderr:
+                    with self.assertRaises(SystemExit) as cm_exc:
+                        main([option, value])
+
+                self.assertEqual(cm_exc.exception.code, 2)
+                self.assertEqual(stdout.getvalue(), '')
+                self.assert_output(
+                    re.sub(r'\n +', ' ', stderr.getvalue()),
+                    re.sub(r'\n +', ' ', '''\
+usage: unittest-parallel [-h] [-v] [-q] [-f] [-b] [-k TESTNAMEPATTERNS]
+                         [-s START] [-p PATTERN] [-t TOP] [--runner RUNNER]
+                         [--result RESULT] [-j COUNT]
+                         [--level {module,class,fixture,test}]
+                         [--disable-process-pooling] [--thread] [--coverage]
+                         [--coverage-branch] [--coverage-rcfile RCFILE]
+                         [--coverage-include PAT] [--coverage-omit PAT]
+                         [--coverage-source SRC] [--coverage-html DIR]
+                         [--coverage-xml FILE] [--coverage-fail-under MIN]
+unittest-parallel: error: coverage options require --coverage or --coverage-branch
+''')
+                )
+
     def test_runner(self):
         discover_suite = unittest.TestSuite(tests=[
             unittest.TestSuite(tests=[

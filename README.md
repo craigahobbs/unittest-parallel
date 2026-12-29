@@ -40,6 +40,9 @@ Add `--coverage-html DIR` or `--coverage-xml FILE` to write a report, and
 `--coverage-fail-under MIN` to fail the run if coverage is below `MIN`. Coverage from all
 workers is combined, including import-time code executed during discovery.
 
+The other `--coverage-*` options require `--coverage` or `--coverage-branch`. Using one without
+either is an error (exit status 2).
+
 
 ### Parallelism Level
 

@@ -29,7 +29,7 @@ This project follows [Responsible Maintenance](https://craigahobbs.github.io/res
 
 Flow in `main()`:
 
-1. Parse args (`argparse`; `color=False` on Python 3.14+). `--coverage-branch` implies `--coverage`; `-j 0` (or negative) means `cpu_count()`; `--runner` / `--result` classes are imported.
+1. Parse args (`argparse`; `color=False` on Python 3.14+). `--coverage-branch` implies `--coverage`; any other `--coverage-*` option without one of them is a `parser.error` (exit 2); `-j 0` (or negative) means `cpu_count()`; `--runner` / `--result` classes are imported.
 2. Discover tests with `unittest.TestLoader.discover` **under `_coverage`**, so import-time code is measured.
 3. Flatten the discovered suite into parallelizable sub-suites by `--level`: `_iter_module_suites` (default), `_iter_class_suites`, `_iter_fixture_suites`, or `_iter_test_cases`. `_iter_fixture_suites` groups tests by module fixture, then class fixture, and wraps even a lone test in a `TestSuite`, since `unittest` only runs class and module cleanups from `TestSuite.run`; a module containing a custom suite (from `load_tests`) is not split.
 4. Cap worker count at the number of sub-suites (and at least 1).
