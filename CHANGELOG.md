@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.2 (2026-12-30)
+
+- [566f2e7](https://github.com/craigahobbs/unittest-parallel/commit/566f2e7) - a test suite with no coverage data, such as a skipped module, isn't an error with "python -W error"
+
 ## 1.9.1 (2026-12-29)
 
 - [a4d67f0](https://github.com/craigahobbs/unittest-parallel/commit/a4d67f0) - error on coverage options without --coverage or --coverage-branch \(#30\)
