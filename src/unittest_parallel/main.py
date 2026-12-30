@@ -22,6 +22,7 @@ import unittest
 import warnings
 
 import coverage
+from coverage.exceptions import CoverageWarning
 
 
 def main(argv=None):
@@ -295,7 +296,7 @@ def _coverage(args, temp_dir):
             # Save the collected coverage data to the data file. A test suite that runs no measured code (a skipped module,
             # for example) has no data, which is not a problem - the combined report fails if there is no data at all.
             with warnings.catch_warnings():
-                warnings.filterwarnings('ignore', message='No data was collected')
+                warnings.filterwarnings('ignore', message='No data was collected', category=CoverageWarning)
                 cov.save()
     else:
         # Not running tests with coverage - yield for unit test running
