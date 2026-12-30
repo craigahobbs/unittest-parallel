@@ -2,6 +2,8 @@
 
 ## 1.9.2 (2026-12-30)
 
+- [3b64949](https://github.com/craigahobbs/unittest-parallel/commit/3b64949) - require coverage 7.0 or later - earlier versions misreport coverage on the supported Python versions
+
 - [566f2e7](https://github.com/craigahobbs/unittest-parallel/commit/566f2e7) - a test suite with no coverage data, such as a skipped module, isn't an error with "python -W error"
 
 ## 1.9.1 (2026-12-29)
