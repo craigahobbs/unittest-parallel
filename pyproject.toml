@@ -28,7 +28,7 @@ classifiers = [
     "Topic :: Utilities"
 ]
 dependencies = [
-    "coverage >= 5.1"
+    "coverage >= 7.0"
 ]
 
 [project.urls]

@@ -295,7 +295,6 @@ def _coverage(args, temp_dir):
             # Save the collected coverage data to the data file. A test suite that runs no measured code (a skipped module,
             # for example) has no data, which is not a problem - the combined report fails if there is no data at all.
             with warnings.catch_warnings():
-                # Match the message only - coverage 5 has no CoverageWarning
                 warnings.filterwarnings('ignore', message='No data was collected')
                 cov.save()
     else:
