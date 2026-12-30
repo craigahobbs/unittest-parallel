@@ -10,7 +10,9 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import ANY, Mock, call, patch
+import warnings
 
+from coverage.exceptions import CoverageWarning
 import unittest_parallel.__main__
 from unittest_parallel.main import ParallelTextTestResult, _init_worker, main
 
@@ -1493,6 +1495,51 @@ OK
 
 Total coverage is 100.00%
 ''')
+
+    def test_coverage_no_data(self):
+        discover_suite = unittest.TestSuite(tests=[
+            unittest.TestSuite(tests=[
+                unittest.TestSuite(tests=[SuccessTestCase('mock_1')])
+            ])
+        ])
+
+        # A test suite with no coverage data isn't an error, even if warnings are
+        no_data = 'No data was collected. (no-data-collected); see https://coverage.readthedocs.io/'
+        with patch('coverage.Coverage') as coverage_mock, \
+             patch('multiprocessing.get_context', new=MockMultiprocessingContext), \
+             patch('sys.stdout', StringIO()) as stdout, \
+             patch('sys.stderr', StringIO()) as stderr, \
+             patch('unittest.TestLoader.discover', Mock(return_value=discover_suite)), \
+             warnings.catch_warnings():
+            warnings.simplefilter('error')
+            coverage_instance = coverage_mock.return_value
+            coverage_instance.save.side_effect = lambda: warnings.warn(no_data, category=CoverageWarning)
+            coverage_instance.report.return_value = 100.
+            main(['--coverage'])
+
+        self.assertEqual(coverage_instance.save.call_count, 2)
+        self.assertEqual(stdout.getvalue(), '')
+        self.assert_output(stderr.getvalue(), '''\
+Running 1 test suites (1 total tests) across 1 workers
+.
+----------------------------------------------------------------------
+Ran 1 test in <SEC>s
+
+OK
+
+Total coverage is 100.00%
+''')
+
+    def test_coverage_warning(self):
+        # Other coverage warnings are not ignored
+        with patch('coverage.Coverage') as coverage_mock, \
+             patch('unittest.TestLoader.discover', Mock(return_value=unittest.TestSuite())), \
+             warnings.catch_warnings():
+            warnings.simplefilter('error')
+            coverage_mock.return_value.save.side_effect = lambda: warnings.warn('Other warning', category=CoverageWarning)
+            with self.assertRaises(CoverageWarning) as cm_exc:
+                main(['--coverage'])
+        self.assertEqual(str(cm_exc.exception), 'Other warning')
 
     def test_coverage_html(self):
         discover_suite = unittest.TestSuite(tests=[
